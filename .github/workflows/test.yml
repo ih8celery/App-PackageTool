@@ -1,0 +1,66 @@
+name: Test
+
+on:
+  push:
+    branches: [ main, master, develop, modernization-plan ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        perl: ['5.26', '5.30', '5.32', '5.36', '5.40']
+    
+    name: Perl ${{ matrix.perl }} on ${{ matrix.os }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Perl
+        uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+          install-modules-with: cpanm
+      
+      - name: Show Perl version
+        run: perl -V
+      
+      - name: Install dependencies
+        run: |
+          cpanm --notest --installdeps .
+      
+      - name: Run tests
+        run: |
+          perl Makefile.PL
+          make
+          make test
+      
+      - name: Test install
+        run: |
+          make install DESTDIR=$(pwd)/test-install
+
+  lint:
+    runs-on: ubuntu-latest
+    name: Lint Perl code
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Perl
+        uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.40'
+      
+      - name: Install Perl::Critic
+        run: cpanm --notest Perl::Critic
+      
+      - name: Run perlcritic
+        run: |
+          find lib -name '*.pm' -exec perlcritic --severity 3 {} +
+        continue-on-error: true
